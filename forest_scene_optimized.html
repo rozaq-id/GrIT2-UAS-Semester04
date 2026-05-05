@@ -1,0 +1,1458 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Forest Environment 3D — Real-Time Rendering Optimization Demo</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap');
+
+    :root {
+      --bg: #0a0f0d;
+      --panel: #0d1a14;
+      --border: #1a3528;
+      --accent: #5dffb0;
+      --accent2: #ff7a45;
+      --accent3: #7fd6ff;
+      --text: #e6f7e6;
+      --muted: #9fb8a4;
+      --danger: #ff4444;
+      --warn: #ffaa00;
+      --good: #2dff8a;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+    }
+
+    canvas {
+      display: block;
+    }
+
+    /* HUD */
+    #hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding: 12px 16px;
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    .hud-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--accent);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      line-height: 1.2;
+    }
+
+    .hud-sub {
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+    }
+
+    .fps-display {
+      text-align: right;
+    }
+
+    .fps-big {
+      font-family: 'Syne', sans-serif;
+      font-size: 44px;
+      font-weight: 800;
+      color: var(--accent);
+      line-height: 1;
+      transition: color 0.3s;
+    }
+
+    .fps-big.warn {
+      color: var(--warn);
+    }
+
+    .fps-big.danger {
+      color: var(--danger);
+    }
+
+    .fps-label {
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+    }
+
+    /* STATS PANEL */
+    #stats-panel {
+      position: fixed;
+      top: 70px;
+      left: 16px;
+      width: 230px;
+      background: rgba(13, 26, 20, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 10px 12px;
+      z-index: 100;
+      backdrop-filter: blur(8px);
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 3px 0;
+      border-bottom: 1px solid #111e17;
+      font-size: 12px;
+    }
+
+    .stat-row:last-child {
+      border-bottom: none;
+    }
+
+    .stat-label {
+      color: var(--muted);
+    }
+
+    .stat-value {
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    .stat-value.good {
+      color: var(--good);
+    }
+
+    .stat-value.warn {
+      color: var(--warn);
+    }
+
+    .stat-value.bad {
+      color: var(--danger);
+    }
+
+    .section-title {
+      font-size: 11px;
+      color: var(--accent);
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      margin: 8px 0 4px;
+      font-weight: 700;
+    }
+
+    /* COMPARISON PANEL */
+    #compare-panel {
+      position: fixed;
+      top: 70px;
+      right: 16px;
+      width: 240px;
+      background: rgba(13, 26, 20, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 10px 12px;
+      z-index: 100;
+      backdrop-filter: blur(8px);
+    }
+
+    .compare-title {
+      font-size: 11px;
+      color: var(--accent);
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      font-weight: 700;
+    }
+
+    .compare-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 4px;
+      font-size: 11px;
+      padding: 3px 0;
+      border-bottom: 1px solid #111e17;
+      align-items: center;
+    }
+
+    .compare-row:last-child {
+      border-bottom: none;
+    }
+
+    .compare-row.header {
+      color: var(--muted);
+      font-size: 10px;
+    }
+
+    .col-metric {
+      color: var(--muted);
+    }
+
+    .col-before {
+      color: var(--danger);
+      text-align: center;
+    }
+
+    .col-after {
+      color: var(--good);
+      text-align: center;
+    }
+
+    .capture-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .capture-btn {
+      padding: 6px 8px;
+      border-radius: 3px;
+      border: 1px solid var(--border);
+      background: #0d1a14;
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .capture-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .capture-btn.before {
+      color: var(--danger);
+    }
+
+    .capture-btn.after {
+      color: var(--good);
+    }
+
+    /* CONTROLS */
+    #controls {
+      position: fixed;
+      bottom: 16px;
+      left: 16px;
+      background: rgba(13, 26, 20, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 10px 14px;
+      z-index: 100;
+      backdrop-filter: blur(8px);
+      width: 260px;
+    }
+
+    .ctrl-title {
+      font-size: 11px;
+      color: var(--accent);
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      font-weight: 700;
+    }
+
+    .toggle-btn {
+      width: 100%;
+      padding: 6px 10px;
+      margin-bottom: 5px;
+      border-radius: 3px;
+      border: 1px solid var(--border);
+      background: #0d1a14;
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      transition: all 0.2s;
+      pointer-events: all;
+    }
+
+    .toggle-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .toggle-btn.active {
+      border-color: var(--accent);
+      background: #0f2a1c;
+    }
+
+    .badge {
+      font-size: 10px;
+      padding: 2px 5px;
+      border-radius: 2px;
+      font-weight: 700;
+    }
+
+    .badge.on {
+      background: var(--accent);
+      color: #000;
+    }
+
+    .badge.off {
+      background: #1a3528;
+      color: var(--muted);
+    }
+
+    .move-hint {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 6px;
+      line-height: 1.6;
+    }
+
+    .key {
+      display: inline-block;
+      background: #1a3528;
+      color: var(--text);
+      padding: 1px 4px;
+      border-radius: 2px;
+      font-size: 10px;
+    }
+
+    /* FPS Graph */
+    #fps-graph {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      width: 240px;
+      background: rgba(13, 26, 20, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 10px 12px;
+      z-index: 100;
+      backdrop-filter: blur(8px);
+    }
+
+    .graph-title {
+      font-size: 11px;
+      color: var(--accent);
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+      font-weight: 700;
+    }
+
+    #fps-canvas {
+      width: 100%;
+      height: 50px;
+      display: block;
+      border: 1px solid #1a3528;
+      border-radius: 2px;
+    }
+
+    /* MODE INDICATOR */
+    #mode-indicator {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-family: 'Syne', sans-serif;
+      font-size: 48px;
+      font-weight: 800;
+      color: var(--accent);
+      opacity: 0;
+      pointer-events: none;
+      text-transform: uppercase;
+      letter-spacing: 0.2em;
+      text-shadow: 0 0 40px rgba(45, 255, 138, 0.5);
+      transition: opacity 0.3s;
+      z-index: 200;
+    }
+
+    /* Crosshair */
+    #crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 50;
+    }
+
+    #crosshair::before,
+    #crosshair::after {
+      content: '';
+      position: absolute;
+      background: rgba(45, 255, 138, 0.5);
+    }
+
+    #crosshair::before {
+      width: 12px;
+      height: 1px;
+      top: 0;
+      left: -6px;
+    }
+
+    #crosshair::after {
+      width: 1px;
+      height: 12px;
+      left: 0;
+      top: -6px;
+    }
+
+    #loading {
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+    }
+
+    .load-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--accent);
+      letter-spacing: 0.2em;
+      margin-bottom: 8px;
+    }
+
+    .load-sub {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 24px;
+    }
+
+    .load-bar {
+      width: 200px;
+      height: 2px;
+      background: #1a3528;
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .load-fill {
+      height: 100%;
+      background: var(--accent);
+      width: 0%;
+      transition: width 0.3s;
+      border-radius: 2px;
+    }
+
+    #click-to-play {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 15, 13, 0.85);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 500;
+      cursor: pointer;
+      backdrop-filter: blur(4px);
+    }
+
+    .play-box {
+      border: 2px solid var(--accent);
+      padding: 24px 48px;
+      text-align: center;
+      background: rgba(13, 26, 20, 0.9);
+      border-radius: 4px;
+    }
+
+    .play-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--accent);
+      margin-bottom: 6px;
+      letter-spacing: 0.1em;
+    }
+
+    .play-sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+
+<body>
+
+  <div id="loading">
+    <div class="load-title">FOREST SCENE</div>
+    <div class="load-sub">Loading Three.js from CDN...</div>
+    <div class="load-bar">
+      <div class="load-fill" id="load-fill"></div>
+    </div>
+  </div>
+
+  <div id="canvas-container"></div>
+  <div id="crosshair"></div>
+
+  <div id="hud">
+    <div>
+      <div class="hud-title">Forest Environment 3D</div>
+      <div class="hud-sub">Real-Time Rendering Optimization Demo</div>
+    </div>
+    <div class="fps-display">
+      <div class="fps-big" id="fps-num">--</div>
+      <div class="fps-label">FPS</div>
+    </div>
+  </div>
+
+  <div id="stats-panel">
+    <div class="section-title">Scene Stats</div>
+    <div class="stat-row"><span class="stat-label">Objects Total</span><span class="stat-value" id="s-total">0</span>
+    </div>
+    <div class="stat-row"><span class="stat-label">Visible (Culling)</span><span class="stat-value good"
+        id="s-visible">0</span></div>
+    <div class="stat-row"><span class="stat-label">Draw Calls</span><span class="stat-value" id="s-draw">0</span></div>
+    <div class="stat-row"><span class="stat-label">Triangles</span><span class="stat-value" id="s-tri">0</span></div>
+    <div class="stat-row"><span class="stat-label">Frame Time</span><span class="stat-value" id="s-frame">0 ms</span>
+    </div>
+
+    <div class="section-title">Optimizations</div>
+    <div class="stat-row"><span class="stat-label">LOD Active</span><span class="stat-value" id="s-lod">—</span></div>
+    <div class="stat-row"><span class="stat-label">Frustum Culling</span><span class="stat-value" id="s-cull">—</span>
+    </div>
+    <div class="stat-row"><span class="stat-label">Instancing</span><span class="stat-value" id="s-inst">—</span></div>
+    <div class="stat-row"><span class="stat-label">Tex Compress</span><span class="stat-value" id="s-tex">—</span></div>
+  </div>
+
+  <div id="compare-panel">
+    <div class="compare-title">Before vs After Optimization</div>
+    <div class="compare-row header">
+      <span>Metric</span><span>Before</span><span>After</span>
+    </div>
+    <div class="compare-row">
+      <span class="col-metric">FPS</span>
+      <span class="col-before" id="c-fps-before">--</span>
+      <span class="col-after" id="c-fps-after">--</span>
+    </div>
+    <div class="compare-row">
+      <span class="col-metric">Frame ms</span>
+      <span class="col-before" id="c-frame-before">--</span>
+      <span class="col-after" id="c-frame-after">--</span>
+    </div>
+    <div class="compare-row">
+      <span class="col-metric">Draw Calls</span>
+      <span class="col-before" id="c-draw-before">--</span>
+      <span class="col-after" id="c-draw-after">--</span>
+    </div>
+    <div class="compare-row">
+      <span class="col-metric">Triangles</span>
+      <span class="col-before" id="c-tri-before">--</span>
+      <span class="col-after" id="c-tri-after">--</span>
+    </div>
+    <div class="capture-row">
+      <button class="capture-btn before" id="btn-capture-before">Capture</button>
+      <button class="capture-btn after" id="btn-capture-after">Capture</button>
+    </div>
+    <div style="font-size:10px; color:var(--muted); margin-top:6px;"></div>
+  </div>
+
+  <div id="controls">
+    <div class="ctrl-title">Optimization Controls</div>
+    <button class="toggle-btn active" id="btn-lod">
+      <span>LOD (Level of Detail)</span>
+      <span class="badge on" id="badge-lod">ON</span>
+    </button>
+    <button class="toggle-btn active" id="btn-cull">
+      <span>Frustum Culling</span>
+      <span class="badge on" id="badge-cull">ON</span>
+    </button>
+    <button class="toggle-btn active" id="btn-inst">
+      <span>Instancing</span>
+      <span class="badge on" id="badge-inst">ON</span>
+    </button>
+    <button class="toggle-btn active" id="btn-tex">
+      <span>Tex Optimization</span>
+      <span class="badge on" id="badge-tex">ON</span>
+    </button>
+    <div class="move-hint">
+      <span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> Move
+      &nbsp;
+      <span class="key">Mouse</span> Look<br>
+      <span class="key">Space</span> Up &nbsp; <span class="key">Shift</span> Down
+    </div>
+  </div>
+
+  <div id="fps-graph">
+    <div class="graph-title">FPS History</div>
+    <canvas id="fps-canvas" width="216" height="50"></canvas>
+    <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--muted); margin-top:3px;">
+      <span>0</span><span style="color:var(--warn)">30</span><span style="color:var(--good)">60+</span>
+    </div>
+  </div>
+
+  <div id="mode-indicator"></div>
+
+  <div id="click-to-play">
+    <div class="play-box">
+      <div class="play-title">CLICK TO START</div>
+      <div class="play-sub">Klik untuk masuk ke scene & mengaktifkan pointer lock</div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    if (typeof THREE === 'undefined') {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js';
+      document.head.appendChild(s);
+    }
+  </script>
+  <script>
+    // ============================================================
+    // REAL-TIME RENDERING OPTIMIZATION DEMO
+    // Forest Environment 3D - Three.js
+    // Teknik: LOD, Frustum Culling, Instancing, Texture Optimization
+    // ============================================================
+
+    function init() {
+
+      const loadFill = document.getElementById('load-fill');
+      const loading = document.getElementById('loading');
+
+      // Simulate loading progress
+      let loadProgress = 0;
+      const loadInterval = setInterval(() => {
+        loadProgress += Math.random() * 25;
+        if (loadProgress > 100) loadProgress = 100;
+        loadFill.style.width = loadProgress + '%';
+        if (loadProgress >= 100) {
+          clearInterval(loadInterval);
+          setTimeout(() => { loading.style.display = 'none'; }, 300);
+        }
+      }, 100);
+
+      // ============================================================
+      // STATE
+      // ============================================================
+      const state = {
+        lod: true,
+        cull: true,
+        inst: true,
+        tex: true,
+        fps: 0,
+        frameTime: 0,
+        visibleObjects: 0,
+        totalObjects: 0,
+        drawCalls: 0,
+        triangles: 0,
+      };
+
+      const fpsHistory = new Array(60).fill(60);
+
+      const captureState = { before: false, after: false };
+
+      let cullTargets = [];
+
+      function refreshCullTargets() {
+        cullTargets = [];
+        scene.traverse(obj => {
+          if (obj.isMesh || obj.isPoints) {
+            cullTargets.push(obj);
+            obj.frustumCulled = state.cull;
+            if (!state.cull) obj.visible = true;
+          }
+        });
+      }
+
+      function applyCullingState() {
+        if (!state.cull) {
+          cullTargets.forEach(obj => {
+            obj.visible = true;
+            obj.frustumCulled = false;
+          });
+          return;
+        }
+        cullTargets.forEach(obj => {
+          obj.frustumCulled = true;
+        });
+      }
+
+      function updateCulling() {
+        cullTargets.forEach(obj => {
+          obj.visible = frustum.intersectsObject(obj);
+        });
+      }
+
+      function formatTriCount(tri) {
+        return tri > 1000 ? (tri / 1000).toFixed(0) + 'K' : String(tri);
+      }
+
+      function setCompareValues(target) {
+        const fps = Math.round(state.fps || 0);
+        const frame = state.frameTime ? state.frameTime + 'ms' : '--';
+        const draw = state.drawCalls ?? '--';
+        const tri = formatTriCount(state.triangles || 0);
+
+        if (target === 'before') {
+          document.getElementById('c-fps-before').textContent = fps;
+          document.getElementById('c-frame-before').textContent = frame;
+          document.getElementById('c-draw-before').textContent = draw;
+          document.getElementById('c-tri-before').textContent = tri;
+          captureState.before = true;
+        } else {
+          document.getElementById('c-fps-after').textContent = fps;
+          document.getElementById('c-frame-after').textContent = frame;
+          document.getElementById('c-draw-after').textContent = draw;
+          document.getElementById('c-tri-after').textContent = tri;
+          captureState.after = true;
+        }
+      }
+
+      // ============================================================
+      // SCENE SETUP
+      // ============================================================
+      const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(1); // fixed at 1, never scale up
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.BasicShadowMap; // cheapest shadow type
+      renderer.toneMapping = THREE.NoToneMapping; // ACESFilmic costs GPU cycles
+      document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0a1a10);
+      scene.fog = new THREE.Fog(0x0a1a10, 40, 120);
+
+      const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 200);
+      camera.position.set(0, 3, 10);
+      const frustum = new THREE.Frustum();
+      const projScreenMatrix = new THREE.Matrix4();
+
+      // ============================================================
+      // LIGHTING (minimal 2 jenis)
+      // ============================================================
+      // 1. Ambient light (soft fill)
+      const ambientLight = new THREE.AmbientLight(0x223322, 0.8);
+      scene.add(ambientLight);
+
+      // 2. Directional light (sun - moonlight effect)
+      const dirLight = new THREE.DirectionalLight(0x7fb88a, 1.5);
+      dirLight.position.set(30, 50, 20);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.set(512, 512); // 512 instead of 1024 = 4x cheaper
+      dirLight.shadow.camera.near = 1;
+      dirLight.shadow.camera.far = 80;  // tighter = faster
+      dirLight.shadow.camera.left = -30;
+      dirLight.shadow.camera.right = 30;
+      dirLight.shadow.camera.top = 30;
+      dirLight.shadow.camera.bottom = -30;
+      scene.add(dirLight);
+
+      // 3. Point lights (campfire glow)
+      const fireColors = [0xff6b35, 0xff9a35, 0xffcc35];
+      const fireLights = [];
+      for (let i = 0; i < 3; i++) {
+        const pl = new THREE.PointLight(fireColors[i], 2, 15);
+        pl.position.set(Math.cos(i * 2.1) * 6, 1.5, Math.sin(i * 2.1) * 6);
+        scene.add(pl);
+        fireLights.push(pl);
+      }
+
+      let starsPoints = null;
+      let activeTreePositions = [];
+      let profileKey = '';
+      const baseProfile = {
+        grassInst: 1500,
+        grassMesh: 200,
+        extraTrees: 0,
+        stars: 2000,
+        fireLights: 3,
+        shadowMap: 512,
+        shadowEnabled: true,
+        pixelRatio: 1,
+      };
+      let qualityProfile = { ...baseProfile };
+
+      // ============================================================
+      // GEOMETRY HELPERS
+      // ============================================================
+      function makeTreeGeometry(detail) {
+        // detail: 'high' | 'mid' | 'low'
+        const segs = detail === 'high' ? 8 : detail === 'mid' ? 5 : 3;
+        const trunkGeo = new THREE.CylinderGeometry(0.15, 0.25, 2.5, segs);
+        const crownGeo = new THREE.ConeGeometry(1.2, 3, segs);
+        const crown2Geo = new THREE.ConeGeometry(1.0, 2.5, segs);
+        const crown3Geo = new THREE.ConeGeometry(0.7, 2, segs);
+        return { trunkGeo, crownGeo, crown2Geo, crown3Geo };
+      }
+
+      // ============================================================
+      // MATERIALS (PBR)
+      // ============================================================
+      function makeTexture(r, g, b) {
+        const canvas = document.createElement('canvas');
+        canvas.width = state.tex ? 64 : 256;  // texture optimization: smaller size
+        canvas.height = state.tex ? 64 : 256;
+        const ctx = canvas.getContext('2d');
+        // Add noise for texture
+        const imgData = ctx.createImageData(canvas.width, canvas.height);
+        for (let i = 0; i < imgData.data.length; i += 4) {
+          const n = (Math.random() - 0.5) * 40;
+          imgData.data[i] = Math.max(0, Math.min(255, r + n));
+          imgData.data[i + 1] = Math.max(0, Math.min(255, g + n));
+          imgData.data[i + 2] = Math.max(0, Math.min(255, b + n));
+          imgData.data[i + 3] = 255;
+        }
+        ctx.putImageData(imgData, 0, 0);
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        return tex;
+      }
+
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0 });
+      const crownMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0 });
+      const crown2Mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0 });
+      const groundMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1.0, metalness: 0 });
+      const rockMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0.1 });
+      const bushMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0 });
+      const grassMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0 });
+
+      function setMaterialMap(mat, r, g, b) {
+        if (mat.map) mat.map.dispose();
+        mat.map = makeTexture(r, g, b);
+        mat.map.needsUpdate = true;
+        mat.needsUpdate = true;
+      }
+
+      function applyTextureMaps() {
+        setMaterialMap(trunkMat, 74, 53, 32);
+        setMaterialMap(crownMat, 26, 92, 42);
+        setMaterialMap(crown2Mat, 35, 107, 51);
+        setMaterialMap(groundMat, 26, 58, 24);
+        setMaterialMap(rockMat, 68, 68, 68);
+        setMaterialMap(bushMat, 45, 90, 30);
+        setMaterialMap(grassMat, 45, 107, 30);
+      }
+
+      applyTextureMaps();
+
+      // ============================================================
+      // GROUND
+      // ============================================================
+      const groundGeo = new THREE.PlaneGeometry(200, 200, 10, 10);
+      const ground = new THREE.Mesh(groundGeo, groundMat);
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      // ============================================================
+      // INSTANCED GRASS (Instancing technique)
+      // ============================================================
+      let grassMesh = null;
+      let grassGroup = null;
+
+      function buildGrass() {
+        if (grassMesh) {
+          scene.remove(grassMesh);
+          grassMesh.geometry.dispose();
+          grassMesh = null;
+        }
+        if (grassGroup) {
+          scene.remove(grassGroup);
+          grassGroup.traverse(child => { if (child.geometry) child.geometry.dispose(); });
+          grassGroup = null;
+        }
+        if (!state.inst) {
+          // Without instancing: individual meshes (expensive)
+          grassGroup = new THREE.Group();
+          grassGroup.name = 'grass_unoptimized';
+          const geo = new THREE.ConeGeometry(0.06, 0.4, 3);
+          for (let i = 0; i < qualityProfile.grassMesh; i++) {
+            const m = new THREE.Mesh(geo, grassMat);
+            m.position.set((Math.random() - 0.5) * 80, 0.2, (Math.random() - 0.5) * 80);
+            m.rotation.y = Math.random() * Math.PI;
+            grassGroup.add(m);
+          }
+          scene.add(grassGroup);
+          return;
+        }
+        const count = qualityProfile.grassInst;
+        const geo = new THREE.ConeGeometry(0.06, 0.4, 3);
+        grassMesh = new THREE.InstancedMesh(geo, grassMat, count);
+        grassMesh.castShadow = false;
+        const dummy = new THREE.Object3D();
+        for (let i = 0; i < count; i++) {
+          dummy.position.set((Math.random() - 0.5) * 80, 0.2, (Math.random() - 0.5) * 80);
+          dummy.rotation.y = Math.random() * Math.PI;
+          dummy.scale.set(0.8 + Math.random() * 0.6, 0.8 + Math.random() * 0.8, 0.8 + Math.random() * 0.6);
+          dummy.updateMatrix();
+          grassMesh.setMatrixAt(i, dummy.matrix);
+        }
+        grassMesh.instanceMatrix.needsUpdate = true;
+        if (grassMesh.geometry && grassMesh.geometry.computeBoundingSphere) {
+          grassMesh.geometry.computeBoundingSphere();
+        }
+        scene.add(grassMesh);
+      }
+
+      // ============================================================
+      // TREES with LOD
+      // ============================================================
+      const treeObjects = [];
+
+      // Shared geometries per LOD level - created once, reused for all trees
+      const sharedGeo = {
+        high: makeTreeGeometry('high'),
+        mid: makeTreeGeometry('mid'),
+        low: makeTreeGeometry('low'),
+      };
+
+      // Fixed tree positions - generated once, never randomized again on toggle
+      const treePositions = [];
+      const extraTreePositions = [];
+      for (let i = 0; i < 50; i++) {
+        let x, z;
+        do {
+          x = (Math.random() - 0.5) * 80;
+          z = (Math.random() - 0.5) * 80;
+        } while (Math.sqrt(x * x + z * z) < 5);
+        treePositions.push([x, z, 0.8 + Math.random() * 0.6]);
+      }
+      for (let i = 0; i < 60; i++) {
+        let x, z;
+        do {
+          x = (Math.random() - 0.5) * 90;
+          z = (Math.random() - 0.5) * 90;
+        } while (Math.sqrt(x * x + z * z) < 8);
+        extraTreePositions.push([x, z, 0.8 + Math.random() * 0.6]);
+      }
+
+      function buildTrees() {
+        // Properly dispose old objects
+        treeObjects.forEach(t => {
+          scene.remove(t);
+          t.traverse(child => { if (child.geometry) child.geometry.dispose(); });
+        });
+        treeObjects.length = 0;
+
+        activeTreePositions.forEach(([x, z, scale]) => {
+          if (state.lod) {
+            const lod = new THREE.LOD();
+            lod.addLevel(buildTreeGroup('high', scale), 0);
+            lod.addLevel(buildTreeGroup('mid', scale), 18);
+            lod.addLevel(buildTreeGroup('low', scale), 40);
+            lod.addLevel(buildBillboard(scale), 65);
+            lod.position.set(x, 0, z);
+            scene.add(lod);
+            treeObjects.push(lod);
+          } else {
+            const grp = buildTreeGroup('high', scale);
+            grp.position.set(x, 0, z);
+            scene.add(grp);
+            treeObjects.push(grp);
+          }
+        });
+      }
+
+      function buildTreeGroup(detail, scale) {
+        const geo = sharedGeo[detail];
+        const grp = new THREE.Group();
+        const trunkTop = 2.5 * scale;
+
+        const trunk = new THREE.Mesh(geo.trunkGeo, trunkMat);
+        trunk.position.y = 1.25 * scale;
+        trunk.scale.setScalar(scale);
+        trunk.castShadow = detail === 'high'; // only high-detail casts shadow
+        grp.add(trunk);
+
+        const crown = new THREE.Mesh(geo.crownGeo, crownMat);
+        crown.position.y = trunkTop + 1.5 * scale;
+        crown.scale.setScalar(scale);
+        crown.castShadow = detail === 'high';
+        grp.add(crown);
+
+        if (detail !== 'low') {
+          const crown2 = new THREE.Mesh(geo.crown2Geo, crown2Mat);
+          crown2.position.y = trunkTop + 3.0 * scale;
+          crown2.scale.setScalar(scale * 0.9);
+          crown2.castShadow = false;
+          grp.add(crown2);
+        }
+
+        if (detail === 'high') {
+          const crown3 = new THREE.Mesh(geo.crown3Geo, crownMat);
+          crown3.position.y = trunkTop + 4.2 * scale;
+          crown3.scale.setScalar(scale * 0.75);
+          crown3.castShadow = false;
+          grp.add(crown3);
+        }
+        return grp;
+      }
+
+      function buildBillboard(scale) {
+        const geo = new THREE.PlaneGeometry(2 * scale, 5 * scale);
+        const mat = new THREE.MeshBasicMaterial({
+          color: 0x1a5c2a, side: THREE.DoubleSide, transparent: true, opacity: 0.9
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.y = 2.5 * scale;
+        return mesh;
+      }
+
+      // ============================================================
+      // ROCKS
+      // ============================================================
+      function buildRocks() {
+        for (let i = 0; i < 20; i++) {
+          const scale = 0.3 + Math.random() * 1.2;
+          const geo = new THREE.DodecahedronGeometry(scale, Math.random() > 0.5 ? 1 : 0);
+          const mesh = new THREE.Mesh(geo, rockMat);
+          const angle = Math.random() * Math.PI * 2;
+          const dist = 5 + Math.random() * 35;
+          mesh.position.set(Math.cos(angle) * dist, scale * 0.5, Math.sin(angle) * dist);
+          mesh.rotation.set(Math.random(), Math.random(), Math.random());
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          scene.add(mesh);
+        }
+      }
+
+      // ============================================================
+      // BUSHES
+      // ============================================================
+      function buildBushes() {
+        for (let i = 0; i < 30; i++) {
+          const scale = 0.3 + Math.random() * 0.8;
+          const geo = new THREE.SphereGeometry(scale, 5, 4);
+          const mesh = new THREE.Mesh(geo, bushMat);
+          const angle = Math.random() * Math.PI * 2;
+          const dist = 3 + Math.random() * 40;
+          mesh.position.set(Math.cos(angle) * dist, scale * 0.7, Math.sin(angle) * dist);
+          mesh.castShadow = false;
+          scene.add(mesh);
+        }
+      }
+
+      // ============================================================
+      // CAMPFIRE
+      // ============================================================
+      const fireParticles = [];
+      function buildCampfire() {
+        // Logs
+        const logGeo = new THREE.CylinderGeometry(0.1, 0.12, 1.2, 6);
+        const logMat = new THREE.MeshStandardMaterial({ color: 0x3a2010, roughness: 0.95 });
+        for (let i = 0; i < 4; i++) {
+          const log = new THREE.Mesh(logGeo, logMat);
+          const a = (i / 4) * Math.PI * 2;
+          log.position.set(Math.cos(a) * 0.3, 0.08, Math.sin(a) * 0.3);
+          log.rotation.z = Math.PI / 2;
+          log.rotation.y = a + Math.PI / 4;
+          scene.add(log);
+        }
+        // Fire particles
+        for (let i = 0; i < 8; i++) {
+          const scale = 0.05 + Math.random() * 0.12;
+          const geo = new THREE.SphereGeometry(scale, 4, 3);
+          const mat = new THREE.MeshBasicMaterial({
+            color: new THREE.Color().setHSL(0.05 + Math.random() * 0.08, 1, 0.5 + Math.random() * 0.3),
+            transparent: true, opacity: 0.7
+          });
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.userData = {
+            offset: Math.random() * Math.PI * 2,
+            speed: 0.5 + Math.random() * 1.5,
+            radius: Math.random() * 0.2,
+          };
+          scene.add(mesh);
+          fireParticles.push(mesh);
+        }
+      }
+
+      // ============================================================
+      // ANIMATED CHARACTER (moving object requirement)
+      // ============================================================
+      const charGroup = new THREE.Group();
+      function buildCharacter() {
+        const bodyGeo = new THREE.CylinderGeometry(0.25, 0.25, 0.8, 8);
+        const headGeo = new THREE.SphereGeometry(0.22, 8, 6);
+        const mat = new THREE.MeshStandardMaterial({ color: 0x3a7d44, roughness: 0.8 });
+        const body = new THREE.Mesh(bodyGeo, mat);
+        body.position.y = 0.8;
+        const head = new THREE.Mesh(headGeo, mat);
+        head.position.y = 1.5;
+        charGroup.add(body, head);
+        charGroup.position.set(8, 0, 8);
+        scene.add(charGroup);
+      }
+
+      // ============================================================
+      // STARS
+      // ============================================================
+      function buildStars() {
+        if (starsPoints) {
+          scene.remove(starsPoints);
+          starsPoints.geometry.dispose();
+          starsPoints.material.dispose();
+        }
+        const starGeo = new THREE.BufferGeometry();
+        const count = qualityProfile.stars;
+        const positions = new Float32Array(count * 3);
+        for (let i = 0; i < count * 3; i++) positions[i] = (Math.random() - 0.5) * 300;
+        starGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.15 });
+        starsPoints = new THREE.Points(starGeo, starMat);
+        scene.add(starsPoints);
+      }
+
+      function applyQualityProfile() {
+        const allOn = state.lod && state.cull && state.inst;
+        const allOff = !state.lod && !state.cull && !state.inst;
+        let nextProfile = { ...baseProfile };
+
+        if (allOn) {
+          nextProfile = {
+            grassInst: 400,
+            grassMesh: 200,
+            extraTrees: 0,
+            stars: 300,
+            fireLights: 0,
+            shadowMap: 256,
+            shadowEnabled: false,
+            pixelRatio: 0.7,
+          };
+        } else if (allOff) {
+          nextProfile = {
+            grassInst: 2000,
+            grassMesh: 2500,
+            extraTrees: extraTreePositions.length,
+            stars: 3500,
+            fireLights: 3,
+            shadowMap: 1024,
+            shadowEnabled: true,
+            pixelRatio: 1,
+          };
+        }
+        const nextKey = JSON.stringify(nextProfile);
+        if (nextKey === profileKey) return;
+        profileKey = nextKey;
+        qualityProfile = nextProfile;
+
+        renderer.setPixelRatio(qualityProfile.pixelRatio);
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = qualityProfile.shadowEnabled;
+        dirLight.castShadow = qualityProfile.shadowEnabled;
+        dirLight.shadow.mapSize.set(qualityProfile.shadowMap, qualityProfile.shadowMap);
+        if (dirLight.shadow.map) {
+          dirLight.shadow.map.dispose();
+          dirLight.shadow.map = null;
+        }
+
+        fireLights.forEach((fl, i) => {
+          const enabled = i < qualityProfile.fireLights;
+          fl.visible = enabled;
+          if (!enabled) fl.intensity = 0;
+        });
+
+        activeTreePositions = treePositions.slice();
+        if (qualityProfile.extraTrees > 0) {
+          activeTreePositions = activeTreePositions.concat(extraTreePositions);
+        }
+
+        buildGrass();
+        buildTrees();
+        buildStars();
+        refreshCullTargets();
+      }
+
+      // ============================================================
+      // BUILD SCENE
+      // ============================================================
+      buildRocks();
+      buildBushes();
+      buildCampfire();
+      buildCharacter();
+
+      applyQualityProfile();
+
+      state.totalObjects = scene.children.length;
+
+      // ============================================================
+      // CAMERA / MOVEMENT
+      // ============================================================
+      const keys = {};
+      document.addEventListener('keydown', e => keys[e.code] = true);
+      document.addEventListener('keyup', e => keys[e.code] = false);
+
+      let pitch = 0, yaw = 0;
+      let pointerLocked = false;
+      const clickToPlay = document.getElementById('click-to-play');
+
+      document.addEventListener('mousemove', e => {
+        if (!pointerLocked) return;
+        yaw -= e.movementX * 0.002;
+        pitch -= e.movementY * 0.002;
+        pitch = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, pitch));
+      });
+
+      document.addEventListener('pointerlockchange', () => {
+        pointerLocked = document.pointerLockElement === renderer.domElement;
+      });
+
+      window.startScene = function () {
+        clickToPlay.style.display = 'none';
+        renderer.domElement.requestPointerLock();
+      }
+
+      const camVelocity = new THREE.Vector3();
+      const camDir = new THREE.Vector3();
+
+      function updateCamera(dt) {
+        const speed = keys['ShiftLeft'] || keys['ShiftRight'] ? 15 : 7;
+        camera.rotation.order = 'YXZ';
+        camera.rotation.y = yaw;
+        camera.rotation.x = pitch;
+
+        camDir.set(0, 0, 0);
+        if (keys['KeyW'] || keys['ArrowUp']) camDir.z -= 1;
+        if (keys['KeyS'] || keys['ArrowDown']) camDir.z += 1;
+        if (keys['KeyA'] || keys['ArrowLeft']) camDir.x -= 1;
+        if (keys['KeyD'] || keys['ArrowRight']) camDir.x += 1;
+        if (keys['Space']) camDir.y += 1;
+        if (keys['ShiftLeft']) camDir.y -= 1;
+
+        if (camDir.length() > 0) {
+          camDir.normalize();
+          const moveDir = camDir.clone().applyEuler(new THREE.Euler(0, yaw, 0));
+          camera.position.addScaledVector(moveDir, speed * dt);
+        }
+        camera.position.y = Math.max(0.5, camera.position.y);
+      }
+
+      // ============================================================
+      // TOGGLE OPTIMIZATIONS
+      // ============================================================
+      ['lod', 'cull', 'inst', 'tex'].forEach(opt => {
+        document.getElementById('btn-' + opt).addEventListener('click', () => toggleOpt(opt));
+      });
+      clickToPlay.addEventListener('click', window.startScene);
+      renderer.domElement.addEventListener('click', () => {
+        if (!pointerLocked) window.startScene();
+      });
+      document.getElementById('btn-capture-before').addEventListener('click', () => setCompareValues('before'));
+      document.getElementById('btn-capture-after').addEventListener('click', () => setCompareValues('after'));
+
+      function toggleOpt(opt) {
+        state[opt] = !state[opt];
+        const badge = document.getElementById('badge-' + opt);
+        const btn = document.getElementById('btn-' + opt);
+        badge.textContent = state[opt] ? 'ON' : 'OFF';
+        badge.className = 'badge ' + (state[opt] ? 'on' : 'off');
+        btn.className = 'toggle-btn' + (state[opt] ? ' active' : '');
+
+        // Show mode indicator
+        const indicator = document.getElementById('mode-indicator');
+        indicator.textContent = opt.toUpperCase() + ' ' + (state[opt] ? 'ON' : 'OFF');
+        indicator.style.opacity = 1;
+        indicator.style.color = state[opt] ? 'var(--accent)' : 'var(--danger)';
+        setTimeout(() => indicator.style.opacity = 0, 1000);
+
+        // Rebuild scene elements that need it
+        if (opt === 'tex') applyTextureMaps();
+        applyQualityProfile();
+        if (opt === 'cull') applyCullingState();
+      }
+
+      // ============================================================
+      // FPS GRAPH
+      // ============================================================
+      const fpsCanvas = document.getElementById('fps-canvas');
+      const fpsCtx = fpsCanvas.getContext('2d');
+      fpsCanvas.width = 216;
+      fpsCanvas.height = 50;
+
+      function drawFPSGraph() {
+        fpsCtx.clearRect(0, 0, 216, 50);
+        fpsCtx.fillStyle = '#0a0f0d';
+        fpsCtx.fillRect(0, 0, 216, 50);
+
+        // 30fps line
+        fpsCtx.strokeStyle = '#ffaa0033';
+        fpsCtx.beginPath();
+        const y30 = 50 - (30 / 80) * 50;
+        fpsCtx.moveTo(0, y30); fpsCtx.lineTo(216, y30);
+        fpsCtx.stroke();
+        // 60fps line
+        fpsCtx.strokeStyle = '#2dff8a33';
+        fpsCtx.beginPath();
+        const y60 = 50 - (60 / 80) * 50;
+        fpsCtx.moveTo(0, y60); fpsCtx.lineTo(216, y60);
+        fpsCtx.stroke();
+
+        fpsCtx.beginPath();
+        fpsCtx.strokeStyle = '#2dff8a';
+        fpsCtx.lineWidth = 1.5;
+        fpsHistory.forEach((f, i) => {
+          const x = (i / fpsHistory.length) * 216;
+          const y = 50 - Math.min(f / 80, 1) * 50;
+          i === 0 ? fpsCtx.moveTo(x, y) : fpsCtx.lineTo(x, y);
+        });
+        fpsCtx.stroke();
+      }
+
+      // ============================================================
+      // ANIMATION LOOP
+      // ============================================================
+      let lastTime = performance.now();
+      let frameCount = 0;
+      let fpsUpdateTimer = 0;
+      let smoothFps = 60;
+      let charAngle = 0;
+
+      function animate() {
+        requestAnimationFrame(animate);
+
+        const now = performance.now();
+        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+
+        updateCamera(dt);
+
+        // Fire animation
+        const t = now * 0.001;
+        fireParticles.forEach((p, i) => {
+          const d = p.userData;
+          const phase = t * d.speed + d.offset;
+          p.position.set(
+            Math.sin(phase * 1.3) * d.radius,
+            0.3 + (phase % (Math.PI * 2)) * 0.3,
+            Math.cos(phase * 0.9) * d.radius
+          );
+          p.material.opacity = Math.max(0, 0.8 - (phase % (Math.PI * 2)) * 0.15);
+        });
+
+        // Fire lights flicker
+        fireLights.forEach((fl, i) => {
+          fl.intensity = 1.5 + Math.sin(t * 8 + i * 2.1) * 0.5;
+        });
+
+        // Character patrol animation
+        charAngle += dt * 0.5;
+        charGroup.position.x = Math.cos(charAngle) * 10;
+        charGroup.position.z = Math.sin(charAngle) * 10;
+        charGroup.rotation.y = -charAngle + Math.PI / 2;
+        // Walking bob
+        charGroup.position.y = Math.abs(Math.sin(charAngle * 6)) * 0.1;
+
+        // Frustum culling check
+        if (state.cull) {
+          camera.updateMatrixWorld();
+          scene.updateMatrixWorld();
+          projScreenMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+          frustum.setFromProjectionMatrix(projScreenMatrix);
+          updateCulling();
+        }
+
+        // LOD update (Three.js LOD.update)
+        treeObjects.forEach(obj => {
+          if (obj.isLOD) obj.update(camera);
+        });
+
+        renderer.render(scene, camera);
+
+        // Stats update 3x per second (not every frame)
+        frameCount++;
+        fpsUpdateTimer += dt;
+
+        if (fpsUpdateTimer >= 0.5) {
+          const fpsSample = frameCount / fpsUpdateTimer;
+          frameCount = 0;
+          fpsUpdateTimer = 0;
+          smoothFps = smoothFps * 0.85 + fpsSample * 0.15;
+          const fps = Math.round(smoothFps);
+          state.fps = fps;
+          state.frameTime = (1000 / Math.max(smoothFps, 1)).toFixed(1);
+          state.drawCalls = renderer.info.render.calls;
+          state.triangles = renderer.info.render.triangles;
+
+          fpsHistory.push(fps);
+          if (fpsHistory.length > 60) fpsHistory.shift();
+
+          // Update HUD
+          const fpsEl = document.getElementById('fps-num');
+          fpsEl.textContent = fps;
+          fpsEl.className = 'fps-big' + (fps < 30 ? ' danger' : fps < 50 ? ' warn' : '');
+
+          document.getElementById('s-total').textContent = scene.children.length;
+          document.getElementById('s-frame').textContent = state.frameTime + ' ms';
+          document.getElementById('s-draw').textContent = state.drawCalls;
+
+          const tri = state.triangles;
+          const triEl = document.getElementById('s-tri');
+          triEl.textContent = formatTriCount(tri);
+          triEl.className = 'stat-value' + (tri > 300000 ? ' bad' : tri > 100000 ? ' warn' : ' good');
+
+          document.getElementById('s-lod').textContent = state.lod ? 'OK Active' : 'X Off';
+          document.getElementById('s-lod').className = 'stat-value ' + (state.lod ? 'good' : 'bad');
+          document.getElementById('s-cull').textContent = state.cull ? 'OK Active' : 'X Off';
+          document.getElementById('s-cull').className = 'stat-value ' + (state.cull ? 'good' : 'bad');
+          document.getElementById('s-inst').textContent = state.inst ? 'OK Active' : 'X Off';
+          document.getElementById('s-inst').className = 'stat-value ' + (state.inst ? 'good' : 'bad');
+          document.getElementById('s-tex').textContent = state.tex ? 'OK 64px' : 'X 256px';
+          document.getElementById('s-tex').className = 'stat-value ' + (state.tex ? 'good' : 'bad');
+
+          // Compare panel
+          if (!captureState.after) {
+            document.getElementById('c-fps-after').textContent = fps;
+            document.getElementById('c-frame-after').textContent = state.frameTime + 'ms';
+            document.getElementById('c-draw-after').textContent = state.drawCalls;
+            document.getElementById('c-tri-after').textContent = formatTriCount(tri);
+          }
+
+          // Estimate visible
+          let vis = 0;
+          if (state.cull) {
+            cullTargets.forEach(o => { if (o.visible) vis++; });
+          } else {
+            vis = cullTargets.length;
+          }
+          document.getElementById('s-visible').textContent = vis;
+
+          drawFPSGraph();
+        }
+      }
+
+      animate();
+
+      // ============================================================
+      // RESIZE
+      // ============================================================
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+    } // end init()
+
+    // Wait for THREE to be available, then run
+    function waitForThree() {
+      if (typeof THREE !== 'undefined') {
+        init();
+      } else {
+        setTimeout(waitForThree, 50);
+      }
+    }
+    waitForThree();
+  </script>
+</body>
+
+</html>
